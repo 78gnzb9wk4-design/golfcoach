@@ -51,7 +51,7 @@ const def=()=>({
   sh(2,'58°','ハーフ','ラフ','green'),sh(2,'58°','ハーフ','バンカー越え','over'),sh(2,'54°','ハーフ','フェアウェイ','ok'),
   sh(3,'58°','1/4','ラフ','ok'),sh(3,'58°','ハーフ','傾斜','miss'),sh(4,'58°','ランニング','ラフ','green'),sh(4,'58°','1/4','バンカー','miss'),sh(4,'54°','ランニング','フェアウェイ','ok')],
  holes:[{h:1,s:5,p:2},{h:2,s:4,p:2},{h:3,s:6,p:3},{h:4,s:4,p:1}],
- ov:null,pin:{lat:36.2,lng:138.25},gm:{c:{lat:36.2,lng:138.25},z:5},trk:[],tf:{c:'7I',s:'フル',r:'green',p:null},tab:'map',tgt:{x:180,y:130},me:{x:180,y:520},mode:'target',
+ ov:null,pin:{lat:36.2,lng:138.25},gm:{c:{lat:36.2,lng:138.25},z:5},courses:[],trk:[],tf:{c:'7I',s:'フル',r:'green',p:null},tab:'map',tgt:{x:180,y:130},me:{x:180,y:520},mode:'target',
  form:{b:1,c:'54°',s:'3/4',l:'フェアウェイ',r:'green'},hf:{h:5,s:5,p:2}
 });
 let S=def();
@@ -76,6 +76,21 @@ const dist=(a,b)=>a.lat!=null?hav(a,b):Math.hypot(a.x-b.x,a.y-b.y)*PPY;
 let GKEY='';try{GKEY=localStorage.getItem('golf-gm-key')||''}catch(e){}
 let GM=null,GMK=[];
 function loadGM(cb){if(window.google&&google.maps)return cb();if(window.__gmL)return;window.__gmL=1;window.__gm=()=>render();const sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(GKEY)+'&v=weekly&callback=__gm';sc.onerror=()=>{window.__gmL=0;alert('Googleマップを読み込めませんでした。APIキーとネットワークを確認してください')};document.head.appendChild(sc)}
+let ME=null;
+const msg=m=>{const e=document.getElementById('st');if(e)e.textContent=m};
+function showMe(p){if(!GM)return;if(ME)ME.setMap(null);ME=new google.maps.Marker({map:GM,position:p,icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:'#3b9cff',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}})}
+function getPos(cb){if(!navigator.geolocation)return msg('この端末では位置情報を使えません');msg('現在地を取得中...');
+ navigator.geolocation.getCurrentPosition(p=>{const acc=Math.round(p.coords.accuracy);msg('精度 約'+acc+'m');cb({lat:p.coords.latitude,lng:p.coords.longitude},acc)},()=>msg('現在地を取得できませんでした。ブラウザの位置情報の許可を確認してください'),{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
+async function findPlace(q){msg('検索中...');
+ const go=(lat,lng)=>{if(!GM)return msg('地図がまだ読み込まれていません');GM.setCenter({lat,lng});GM.setZoom(17);msg('')};
+ try{const r=await new google.maps.Geocoder().geocode({address:q,region:'JP'});if(r.results&&r.results[0]){const l=r.results[0].geometry.location;return go(l.lat(),l.lng())}}catch(e){}
+ try{const j=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ja&q='+encodeURIComponent(q))).json();if(j[0])return go(+j[0].lat,+j[0].lon)}catch(e){}
+ msg('見つかりませんでした。「○○ゴルフ倶楽部 市名」など別の言い方を試してください')}
+const INP='background:#0a1f16;color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:10px;flex:1;min-width:0';
+function searchUI(){return `<div class="card"><div class="row"><input id="gq" placeholder="コース名・地名で検索" style="${INP}"><button class="btn" data-a="search">検索</button></div>
+<div class="row" style="margin-top:8px"><button class="chip" data-a="gps">📍現在地へ移動</button><button class="chip" data-a="gpspt">📍現在地を記録点にする</button></div><div id="st" class="mu"></div>
+<div class="row" style="margin-top:8px"><input id="cn" placeholder="コース名(保存用)" style="${INP}"><button class="chip" data-a="csave">この位置を保存</button></div>
+<div class="chips" style="margin-top:8px">${S.courses.map((c,i)=>`<button class="chip" data-a="cgo" data-v="${i}">${esc(c.name)}</button><button class="chip" data-a="cdel" data-v="${i}">×</button>`).join('')}</div></div>`}
 function initGM(){loadGM(()=>{const el=document.getElementById('gmap');if(!el)return;GM=new google.maps.Map(el,{center:S.gm.c,zoom:S.gm.z,mapTypeId:'satellite',tilt:0,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,gestureHandling:'greedy',clickableIcons:false});
  GM.addListener('idle',()=>{S.gm={c:GM.getCenter().toJSON(),z:GM.getZoom()};save()});
  GM.addListener('click',e=>tapPoint({lat:e.latLng.lat(),lng:e.latLng.lng()}));drawGM()})}
@@ -151,7 +166,7 @@ function tabMap(){
  <div class="mu">振り幅</div><div class="chips">${SW2.map(c=>`<button class="chip ${f.s==c?'on':''}" data-a="tf" data-k="s" data-v="${c}">${c}</button>`).join('')}</div>
  <div class="mu">結果</div><div class="chips">${Object.entries(RES).map(([k,v])=>`<button class="chip ${f.r==k?'on':''}" data-a="tf" data-k="r" data-v="${k}">${v}</button>`).join('')}</div>
  <button class="chip ${f.m=='pin'?'on':''}" data-a="tpin">🚩ピン位置を置く${f.m=='pin'?'(地図をタップ)':''}</button><div class="tip">${f.m=='pin'?'ピンの位置をタップ':f.p?'次に<b>ボールが止まった場所</b>をタップ <button class="chip" data-a="tcancel">やり直し</button>':'<b>打った場所</b>をタップ → 次に止まった場所をタップ'}</div></div>
- ${GKEY?'<div id="gmap" style="height:62vh;min-height:360px;border-radius:12px;background:#0d2a1e"></div>':`<svg id="revsvg" viewBox="0 0 360 560">${mapInner(true)}${g}</svg><p class="mu">仮想ホール表示です。「コース図」タブでGoogle Maps APIキーを入力すると航空写真になります。</p>`}
+ ${GKEY?searchUI()+'<div id="gmap" style="height:62vh;min-height:360px;border-radius:12px;background:#0d2a1e"></div>':`<svg id="revsvg" viewBox="0 0 360 560">${mapInner(true)}${g}</svg><p class="mu">仮想ホール表示です。「コース図」タブでGoogle Maps APIキーを入力すると航空写真になります。</p>`}
  <p class="mu">番手・振り幅・結果を選んでから、打った場所→止まった場所の順にタップ。距離は自動計算され、My Bagの値と比較します。</p>
  <h2>記録したショット</h2>${rows||'<span class="mu">まだありません</span>'}`;
 }
@@ -244,6 +259,12 @@ document.addEventListener('click',e=>{
  else if(a=='tdel'){S.trk.splice(+v,1)}
  else if(a=='tcancel'){S.tf.p=null}
  else if(a=='tpin'){S.tf.m=S.tf.m=='pin'?null:'pin';S.tf.p=null}
+ else if(a=='search'){const q=document.getElementById('gq').value.trim();if(q)findPlace(q);return}
+ else if(a=='gps'){getPos(p=>{if(GM){GM.setCenter(p);GM.setZoom(18);showMe(p)}});return}
+ else if(a=='gpspt'){getPos((p,acc)=>{showMe(p);tapPoint(p);msg('現在地を記録しました(精度 約'+acc+'m)')});return}
+ else if(a=='csave'){const nm=document.getElementById('cn').value.trim()||('コース'+(S.courses.length+1));if(GM)S.courses.push({name:nm,c:GM.getCenter().toJSON(),z:GM.getZoom()})}
+ else if(a=='cgo'){const c=S.courses[+v];if(GM&&c){GM.setCenter(c.c);GM.setZoom(c.z)}return}
+ else if(a=='cdel'){S.courses.splice(+v,1)}
  else if(a=='form'){S.form[b.dataset.k]=b.dataset.k=='b'?+v:v}
  else if(a=='shot'){S.shots.push({...S.form})}
  else if(a=='del'){S.shots.splice(+v,1)}
@@ -260,6 +281,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
  const t=e.target;
+ if(t.id=='gq'){if(t.value.trim())findPlace(t.value.trim());return}
  if(t.id=='gkey'){GKEY=t.value.trim();try{localStorage.setItem('golf-gm-key',GKEY)}catch(x){}window.__gmL=0;render();return}
  if(t.dataset.f){setPath(t.dataset.f,t.value);save();if(S.tab=='bag')return;render()}
  if(t.id=='file'&&t.files[0]){const r=new FileReader();r.onload=()=>{S.ov={src:r.result,s:1,r:0,x:0,y:0,o:.6};save();render()};r.readAsDataURL(t.files[0])}
