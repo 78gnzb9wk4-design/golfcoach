@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Golf Coach - Googleマップ軌跡＆ヤーデージブック</title>
+  <title>Golf Coach - Googleマップ番手記憶＆ヤーデージブック</title>
   <style>
     :root {
       --bg: #0b1f17;
@@ -466,10 +466,9 @@
       trk: [],
       showAllTrk: true,
       tf: { c: '1W', s: 'フル', r: 'fw', p: null, chain: true },
-      /* ヤーデージブック（ホール別コースレイアウト＆手書き・矢印・距離計測・メモ） */
       yb: {
-        holes: {}, // { "1": { img: dataUrl, w: 800, h: 420, items: [...], ydPerPx: null, note: '' } }
-        tool: 'pen', // 'pen' | 'arrow' | 'measure' | 'calib' | 'text'
+        holes: {},
+        tool: 'pen',
         color: '#e11d48',
         size: 3,
         textDraft: '1W狙い 240Y'
@@ -525,36 +524,27 @@
       <svg xmlns="http://www.w3.org/2000/svg" width="840" height="420" viewBox="0 0 840 420">
         <rect width="840" height="420" fill="#ffffff"/>
         <text x="20" y="34" font-family="sans-serif" font-size="18" font-weight="bold" fill="#222">※第1打がOBの場合、前方特設箇所より第4打でプレーする</text>
-        <!-- ティグラウンド -->
         <rect x="28" y="95" width="14" height="22" rx="4" fill="#52b788" stroke="#1b4332" stroke-width="2"/>
         <ellipse cx="52" cy="128" rx="9" ry="13" fill="#52b788" stroke="#1b4332" stroke-width="2"/>
         <ellipse cx="78" cy="126" rx="10" ry="15" fill="#52b788" stroke="#1b4332" stroke-width="2"/>
         <rect x="115" y="122" width="22" height="36" rx="6" fill="#52b788" stroke="#1b4332" stroke-width="2"/>
         <rect x="148" y="135" width="32" height="58" rx="8" fill="#52b788" stroke="#1b4332" stroke-width="2"/>
-        <!-- フェアウェイ -->
         <path d="M 330 230 C 370 180, 480 175, 580 185 C 650 190, 700 185, 730 155 C 745 140, 765 150, 765 180 L 765 225 C 745 245, 710 235, 650 245 C 570 258, 490 278, 440 255 C 395 235, 360 275, 330 255 Z" fill="#52b788" stroke="#1b4332" stroke-width="2.5"/>
-        <!-- グリーン -->
         <ellipse cx="792" cy="205" rx="22" ry="34" transform="rotate(-12 792 205)" fill="#b5e48c" stroke="#1b4332" stroke-width="2.5"/>
-        <!-- バンカー -->
         <path d="M 430 248 C 415 262, 425 288, 452 280 C 468 275, 460 252, 430 248 Z" fill="#f8f9fa" stroke="#333" stroke-width="2"/>
         <ellipse cx="465" cy="162" rx="12" ry="16" fill="#f8f9fa" stroke="#333" stroke-width="2"/>
         <ellipse cx="722" cy="148" rx="14" ry="20" fill="#f8f9fa" stroke="#333" stroke-width="2"/>
         <ellipse cx="755" cy="252" rx="11" ry="18" fill="#f8f9fa" stroke="#333" stroke-width="2"/>
-        <!-- ヤードライン -->
         <line x1="485" y1="115" x2="495" y2="305" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4"/>
         <circle cx="491" cy="268" r="5" fill="#111"/>
         <text x="480" y="330" font-family="sans-serif" font-size="18" fill="#222">200Y</text>
         <text x="498" y="232" font-family="sans-serif" font-size="18" font-weight="bold" fill="#111">250Y</text>
-
         <line x1="555" y1="115" x2="572" y2="305" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4"/>
         <circle cx="568" cy="265" r="5" fill="#111"/>
         <text x="558" y="330" font-family="sans-serif" font-size="18" fill="#222">150Y</text>
-
         <line x1="635" y1="115" x2="655" y2="285" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4"/>
         <circle cx="651" cy="252" r="5" fill="#111"/>
         <text x="640" y="308" font-family="sans-serif" font-size="18" fill="#222">100Y</text>
-
-        <!-- OB表示 -->
         <text x="175" y="265" font-family="sans-serif" font-size="20" fill="#333">OB</text>
         <text x="335" y="325" font-family="sans-serif" font-size="20" fill="#333">OB</text>
         <text x="515" y="345" font-family="sans-serif" font-size="20" fill="#333">OB</text>
@@ -641,10 +631,8 @@
             ctx.lineTo(it.x2, it.y2);
             ctx.stroke();
             ctx.setLineDash([]);
-            // 両端の丸点
             ctx.beginPath(); ctx.arc(it.x1, it.y1, 5, 0, Math.PI * 2); ctx.fill();
             ctx.beginPath(); ctx.arc(it.x2, it.y2, 5, 0, Math.PI * 2); ctx.fill();
-            // 距離ラベル
             const mx = (it.x1 + it.x2) / 2, my = (it.y1 + it.y2) / 2;
             const lbl = it.label || '';
             if (lbl) {
@@ -688,7 +676,6 @@
           im.src = d.img;
         }
       } else {
-        // 画像未登録時のガイド方眼キャンバス
         ctx.strokeStyle = '#e5e7eb';
         ctx.lineWidth = 1;
         for (let x = 0; x < cvs.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cvs.height); ctx.stroke(); }
@@ -802,7 +789,7 @@
     }
 
     /* =========================================================================
-       OpenStreetMap（Nominatim ＋ Overpass API）による全国ゴルフ場＆PAR自動取得
+       OpenStreetMap（Nominatim ＋ Overpass API）
        ========================================================================= */
     async function searchJapanGolfCourses(query) {
       const q = (query || '').trim();
@@ -864,9 +851,9 @@
         S.osmCandidates = list;
         S.osmStatus = list.length
           ? `✅ ${list.length}件見つかりました。タップするとGoogleマップ移動＆PAR3/4/5データを自動取得します`
-          : '該当するゴルフ場が見つかりませんでした。正式名称の一部（例: 富士スタジアム、日野、川奈）で試してください';
+          : '該当するゴルフ場が見つかりませんでした';
       } catch (err) {
-        S.osmStatus = '⚠️ 通信エラーが発生しました。少し時間を置いて再度お試しください';
+        S.osmStatus = '⚠️ 通信エラーが発生しました';
       }
       save();
       render();
@@ -1127,7 +1114,7 @@
         <div class="row" style="margin-top:8px">
           <button class="chip" data-a="gps">📍現在地へ移動</button>
           <button class="chip" data-a="gpspt">📍現在地を記録点にする</button>
-          <button class="chip" data-a="fitTracks">🗺記録した軌跡へ移動</button>
+          <button class="chip" data-a="fitTracks">🗺記憶した軌跡へ移動</button>
         </div>
         <div id="st" class="mu"></div>
         <div class="row" style="margin-top:8px"><input id="cn" placeholder="コース名(保存用)" style="${INP}"><button class="chip" data-a="csave">この位置を保存</button></div>
@@ -1163,7 +1150,7 @@
         const isCurrentHole = (t.h || 1) === S.cur;
         const c = t.r == 'ok' || t.r == 'green' ? '#4ade80' : '#ffd23f';
         const p = t.pin || S.pin;
-        const op = isCurrentHole ? 1.0 : 0.55;
+        const op = isCurrentHole ? 1.0 : 0.65;
 
         add(new google.maps.Marker({
           map: GM, position: t.a, opacity: op,
@@ -1178,7 +1165,7 @@
             text: `${t.h || 1}H:${t.c}`,
             fontWeight: '800', color: '#102', fontSize: '11px'
           },
-          icon: { path: google.maps.SymbolPath.CIRCLE, scale: isCurrentHole ? 15 : 12, fillColor: c, fillOpacity: op, strokeColor: '#102', strokeWeight: 2 }
+          icon: { path: google.maps.SymbolPath.CIRCLE, scale: isCurrentHole ? 15 : 13, fillColor: c, fillOpacity: op, strokeColor: '#102', strokeWeight: 2 }
         }));
 
         if (isCurrentHole && dist(t.b, p) < 3000) {
@@ -1301,9 +1288,7 @@
       o += `<text x="${mx}" y="${my}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="20" font-weight="800">${Math.round(dist(S.me, S.tgt))}yd</text>`;
       return o;
     }
-    const mapSVG = id => `<svg id="${id}" viewBox="0 0 360 560">${mapInner()}</svg>`;
 
-    /* 共通：全国ゴルフ場検索（OSM Overpass API自動取得）＆使用コース設定パネル */
     function roundSetupUI(compact) {
       const m = S.roundMeta;
       const totPar = Array.from({ length: 18 }, (_, i) => HX(i + 1).par || 4).reduce((a, b) => a + b, 0);
@@ -1359,7 +1344,7 @@
 
       return `<div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:6px">
-          <b style="color:var(--ac);font-size:15px">⛳ ゴルフ場・PAR3/4/5自動取得 ${m.course ? `<span class="badge">PAR ${totPar}</span>` : ''}</b>
+          <b style="color:var(--ac);font-size:15px">⛳ ゴルフ場・PAR3/4/5設定 ${m.course ? `<span class="badge">PAR ${totPar}</span>` : ''}</b>
           ${!compact ? `<input type="date" data-rm="date" value="${esc(m.date)}" style="padding:4px 8px;font-size:13px">` : ''}
         </div>
         <div class="row" style="margin-bottom:6px">
@@ -1872,7 +1857,6 @@
       if (a == 'tab') S.tab = v;
       else if (a == 'mode') S.mode = v;
       else if (a == 'setTee') { S.roundMeta.tee = v; }
-      /* ヤーデージブック操作 */
       else if (a == 'ybTool') { S.yb.tool = v; }
       else if (a == 'ybColor') { S.yb.color = v; }
       else if (a == 'ybSize') { S.yb.size = +v; }
@@ -1930,7 +1914,6 @@
           }
         }
       }
-      /* OpenStreetMap検索＆PAR3/4/5自動取得 */
       else if (a == 'searchOsm') {
         const q = (document.getElementById('courseSearchInput').value || '').trim();
         if (q) searchJapanGolfCourses(q);
@@ -2147,7 +2130,7 @@
       if (t.id == 'gq') { if (t.value.trim()) findPlace(t.value.trim()); return; }
       if (t.id == 'gkey' || t.id == 'gkeyMap') { GKEY = t.value.trim(); try { localStorage.setItem('golf-gm-key', GKEY); } catch (x) {} window.__gmL = 0; render(); return; }
       if (t.dataset.f) { setPath(t.dataset.f, t.value); save(); if (S.tab == 'bag') return; render(); }
-      if (t.id === 'ybFile' && t.files[0]) {
+      if (t.id == 'ybFile' && t.files[0]) {
         const r = new FileReader();
         r.onload = () => {
           compressImageDataUrl(r.result, 960, (compUrl, w, h) => {
