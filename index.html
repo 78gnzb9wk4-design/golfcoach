@@ -348,6 +348,29 @@
       font-size: 12px;
       cursor: pointer;
     }
+
+    .par-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 4px;
+      margin: 6px 0;
+    }
+
+    .par-cell {
+      background: #0a1f16;
+      border: 1px solid var(--ln);
+      border-radius: 6px;
+      padding: 4px 2px;
+      text-align: center;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .par-cell b {
+      display: block;
+      font-size: 14px;
+      color: var(--ac);
+    }
   </style>
 </head>
 <body>
@@ -366,12 +389,80 @@
     const CLUB_PRESETS = ['1W', '3W', '5W', '7W', '9W', '2UT', '3UT', '4UT', '5UT', '6UT', '7UT', '3I', '4I', '5I', '6I', '7I', '8I', '9I', 'PW', 'AW', 'SW', 'LW', 'PT'];
     const WEDGE_ANGLE_PRESETS = ['44°', '46°', '48°', '50°', '52°', '54°', '56°', '58°', '60°', '62°'];
 
+    /* ゴルフ場・使用コース別 PAR & 距離マスタ（OUT/IN・North/South・King/Queen対応） */
     const COURSE_DB = [
-      { name: '高槻ゴルフ倶楽部', tees: ['バックティ', 'レギュラーティ', 'フロントティ'], pars: [4,4,3,4,5,3,4,4,5, 4,4,3,5,4,3,4,4,5], yds: [365,340,145,355,480,155,370,350,490, 360,345,140,485,365,150,355,340,495] },
-      { name: 'くずはゴルフリンクス', tees: ['バックティ', 'レギュラーティ', 'フロントティ'], pars: [4,4,3,5,4,4,3,4,5, 4,5,3,4,4,3,4,4,5], yds: [370,355,150,495,360,380,160,345,510, 365,500,145,375,350,155,385,340,505] },
-      { name: '日野ゴルフ倶楽部 (キング)', tees: ['チャンピオン', 'バックティ', 'レギュラーティ', 'フロントティ'], pars: [4,5,4,3,4,4,3,5,4, 4,3,4,5,4,3,4,5,4], yds: [385,510,375,165,390,360,155,520,380, 375,160,385,515,370,150,395,505,385] },
-      { name: '京都ゴルフ倶楽部 上賀茂', tees: ['バックティ', 'レギュラーティ', 'フロントティ'], pars: [4,4,3,4,5,4,3,4,5, 4,3,4,5,4,3,4,4,5], yds: [360,345,140,350,485,365,150,355,490, 355,135,360,480,350,145,365,340,495] },
-      { name: '名神八日市カントリー倶楽部', tees: ['バックティ', 'レギュラーティ', 'フロントティ'], pars: [4,5,3,4,4,5,3,4,4, 4,4,3,5,4,3,4,5,4], yds: [380,505,160,370,365,515,155,385,375, 375,360,150,510,380,165,370,500,385] }
+      {
+        name: '高槻ゴルフ倶楽部',
+        tees: ['バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          'OUT → IN': { pars: [4,4,3,4,5,3,4,4,5, 4,4,3,5,4,3,4,4,5], yds: [365,340,145,355,480,155,370,350,490, 360,345,140,485,365,150,355,340,495] },
+          'IN → OUT': { pars: [4,4,3,5,4,3,4,4,5, 4,4,3,4,5,3,4,4,5], yds: [360,345,140,485,365,150,355,340,495, 365,340,145,355,480,155,370,350,490] }
+        }
+      },
+      {
+        name: 'くずはゴルフリンクス',
+        tees: ['バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          'OUT → IN': { pars: [4,4,3,5,4,4,3,4,5, 4,5,3,4,4,3,4,4,5], yds: [370,355,150,495,360,380,160,345,510, 365,500,145,375,350,155,385,340,505] },
+          'IN → OUT': { pars: [4,5,3,4,4,3,4,4,5, 4,4,3,5,4,4,3,4,5], yds: [365,500,145,375,350,155,385,340,505, 370,355,150,495,360,380,160,345,510] }
+        }
+      },
+      {
+        name: '日野ゴルフ倶楽部',
+        tees: ['チャンピオン', 'バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          'キング OUT→IN': { pars: [4,5,4,3,4,4,3,5,4, 4,3,4,5,4,3,4,5,4], yds: [385,510,375,165,390,360,155,520,380, 375,160,385,515,370,150,395,505,385] },
+          'クイーン OUT→IN': { pars: [4,4,3,5,4,4,3,4,5, 4,5,3,4,4,3,5,4,4], yds: [370,355,155,500,380,365,160,375,510, 365,495,150,385,360,165,515,370,380] }
+        }
+      },
+      {
+        name: '富士スタジアムゴルフ倶楽部',
+        tees: ['バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          '北コース OUT→IN': { pars: [4,5,3,4,4,5,3,4,4, 4,4,3,5,4,3,4,5,4], yds: [375,505,160,365,380,515,155,370,385, 370,360,150,510,375,165,380,500,375] },
+          '南コース OUT→IN': { pars: [4,4,3,5,4,3,4,4,5, 4,5,3,4,4,3,4,5,4], yds: [365,350,145,490,375,155,360,355,500, 370,495,150,365,360,145,380,505,370] }
+        }
+      },
+      {
+        name: '京都ゴルフ倶楽部 上賀茂コース',
+        tees: ['バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          'OUT → IN': { pars: [4,4,3,4,5,4,3,4,5, 4,3,4,5,4,3,4,4,5], yds: [360,345,140,350,485,365,150,355,490, 355,135,360,480,350,145,365,340,495] },
+          'IN → OUT': { pars: [4,3,4,5,4,3,4,4,5, 4,4,3,4,5,4,3,4,5], yds: [355,135,360,480,350,145,365,340,495, 360,345,140,350,485,365,150,355,490] }
+        }
+      },
+      {
+        name: '名神八日市カントリー倶楽部',
+        tees: ['バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          '伊吹 → 鈴鹿': { pars: [4,5,3,4,4,5,3,4,4, 4,4,3,5,4,3,4,5,4], yds: [380,505,160,370,365,515,155,385,375, 375,360,150,510,380,165,370,500,385] },
+          '鈴鹿 → 比叡': { pars: [4,4,3,5,4,3,4,5,4, 4,5,4,3,4,4,3,5,4], yds: [375,360,150,510,380,165,370,500,385, 385,515,370,155,375,365,160,505,380] },
+          '比叡 → 伊吹': { pars: [4,5,4,3,4,4,3,5,4, 4,5,3,4,4,5,3,4,4], yds: [385,515,370,155,375,365,160,505,380, 380,505,160,370,365,515,155,385,375] }
+        }
+      },
+      {
+        name: 'よみうりカントリークラブ',
+        tees: ['チャンピオン', 'バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          'OUT → IN': { pars: [4,4,3,5,4,4,3,4,5, 4,5,3,4,4,3,4,5,4], yds: [390,375,165,520,385,370,155,380,510, 380,515,160,385,375,150,390,525,385] }
+        }
+      },
+      {
+        name: '琵琶湖レークサイドゴルフコース',
+        tees: ['バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          '南 → 中': { pars: [4,4,3,5,4,4,3,4,5, 4,5,3,4,4,3,4,4,5], yds: [365,350,150,490,360,375,155,345,500, 360,495,145,370,355,150,380,345,495] },
+          '中 → 北': { pars: [4,5,3,4,4,3,4,4,5, 4,4,3,5,4,3,4,5,4], yds: [360,495,145,370,355,150,380,345,495, 370,355,155,505,365,150,375,500,360] },
+          '北 → 南': { pars: [4,4,3,5,4,3,4,5,4, 4,4,3,5,4,4,3,4,5], yds: [370,355,155,505,365,150,375,500,360, 365,350,150,490,360,375,155,345,500] }
+        }
+      },
+      {
+        name: '協和ゴルフクラブ',
+        tees: ['バックティ', 'レギュラーティ', 'フロントティ'],
+        routes: {
+          'OUT → IN': { pars: [4,5,3,4,4,3,4,5,4, 4,4,3,5,4,3,4,4,5], yds: [370,500,155,365,380,150,375,510,365, 365,355,145,495,370,155,380,360,505] }
+        }
+      }
     ];
 
     const sh = (b, c, s, l, r) => ({ b, c, s, l, r });
@@ -387,7 +478,10 @@
         sh(2, '58°', 'ハーフ', 'ラフ', 'green'), sh(2, '58°', 'ハーフ', 'バンカー越え', 'over'), sh(2, '56°', 'ハーフ', 'フェアウェイ', 'ok'),
         sh(3, '58°', '1/4', 'ラフ', 'ok'), sh(3, '58°', 'ハーフ', '傾斜', 'miss'), sh(4, '58°', 'ランニング', 'ラフ', 'green'), sh(4, '58°', '1/4', 'バンカー', 'miss'), sh(4, '52°', 'ランニング', 'フェアウェイ', 'ok')
       ],
-      roundMeta: { date: new Date().toISOString().slice(0, 10), course: '高槻ゴルフ倶楽部', tee: 'レギュラーティ', memo: '' },
+      /* 初期ゴルフ場は空欄（検索・選択したゴルフ場とコースが反映される） */
+      roundMeta: { date: new Date().toISOString().slice(0, 10), course: '', route: 'OUT → IN', tee: 'レギュラーティ', memo: '' },
+      courseSearchQ: '',
+      parEditorOpen: false,
       customCourses: [],
       viewRoundIdx: null,
       holes: [], cur: 1, card: false, rounds: [],
@@ -403,7 +497,8 @@
       const t = localStorage.getItem('golf-coach-gm-v1');
       if (t) S = Object.assign(def(), JSON.parse(t));
     } catch (e) {}
-    if (!S.roundMeta) S.roundMeta = { date: new Date().toISOString().slice(0, 10), course: '', tee: 'レギュラーティ', memo: '' };
+    if (!S.roundMeta) S.roundMeta = { date: new Date().toISOString().slice(0, 10), course: '', route: 'OUT → IN', tee: 'レギュラーティ', memo: '' };
+    if (!S.roundMeta.route) S.roundMeta.route = 'OUT → IN';
     if (!S.customCourses) S.customCourses = [];
     if (typeof S.tf.chain === 'undefined') S.tf.chain = true;
     if (!RES[S.tf.r]) S.tf.r = 'fw';
@@ -429,24 +524,42 @@
     function allCourses() {
       const map = new Map();
       COURSE_DB.forEach(c => map.set(c.name, c));
-      (S.customCourses || []).forEach(c => map.set(c.name, c));
+      (S.customCourses || []).forEach(c => {
+        if (c.routes) map.set(c.name, c);
+        else map.set(c.name, { name: c.name, tees: c.tees || TEE_TYPES, routes: { [c.route || 'OUT → IN']: { pars: c.pars, yds: c.yds } } });
+      });
       return Array.from(map.values());
     }
 
-    function applyCoursePreset(courseName) {
-      const found = allCourses().find(c => c.name === courseName);
-      if (!found) return;
+    /* 選択されたゴルフ場と使用コース（OUT/IN・North/South等）のPAR・距離を18Hへ反映 */
+    function applyCourseAndRoute(courseName, routeName) {
+      const found = allCourses().find(c => c.name === courseName || c.name.includes(courseName) || courseName.includes(c.name));
+      if (!found) {
+        S.roundMeta.course = courseName;
+        return false;
+      }
+      S.roundMeta.course = found.name;
       if (found.tees && found.tees.length && !found.tees.includes(S.roundMeta.tee)) {
         S.roundMeta.tee = found.tees.includes('レギュラーティ') ? 'レギュラーティ' : found.tees[0];
       }
-      if (found.pars && found.pars.length === 18) {
+      const routeKeys = Object.keys(found.routes || {});
+      const targetRoute = (routeName && found.routes[routeName]) ? routeName : routeKeys[0];
+      S.roundMeta.route = targetRoute || 'OUT → IN';
+
+      const data = found.routes && targetRoute ? found.routes[targetRoute] : null;
+      if (data && data.pars && data.pars.length === 18) {
         for (let i = 1; i <= 18; i++) {
           const cur = HX(i);
-          cur.par = found.pars[i - 1] || 4;
-          if (found.yds && found.yds[i - 1]) cur.yd = found.yds[i - 1];
+          cur.par = data.pars[i - 1] || 4;
+          if (data.yds && data.yds[i - 1]) cur.yd = data.yds[i - 1];
           upH(cur);
         }
+        /* 現在ホールがPAR3ならアイアンに自動切り替え */
+        if (holeTracks(S.cur).length === 0) {
+          S.tf.c = HX(S.cur).par === 3 ? '7I' : '1W';
+        }
       }
+      return true;
     }
 
     /* ---------- ロジック ---------- */
@@ -515,13 +628,22 @@
       }, () => msg('現在地を取得できませんでした。ブラウザの位置情報の許可を確認してください'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     }
 
+    /* 地図でゴルフ場検索した際、ラウンド設定のゴルフ場名＆PARデータも連動反映 */
     async function findPlace(q) {
       msg('検索中...');
+      const cleanName = q.replace(/\s+(京都|滋賀|大阪|兵庫|奈良|三重|県|市).*$/, '').trim();
+      const matched = applyCourseAndRoute(cleanName, null);
+      if (!matched && cleanName) {
+        S.roundMeta.course = cleanName;
+      }
+      save();
+
       const go = (lat, lng) => {
         if (!GM) return msg('地図がまだ読み込まれていません');
         GM.setCenter({ lat, lng });
         GM.setZoom(17);
         msg('');
+        render();
       };
       try {
         const r = await new google.maps.Geocoder().geocode({ address: q, region: 'JP' });
@@ -573,9 +695,9 @@
     }
 
     function searchUI() {
-      return `<div class="card"><div class="row"><input id="gq" placeholder="コース名・地名で検索" style="${INP}"><button class="btn" data-a="search">検索</button></div>
+      return `<div class="card"><div class="row"><input id="gq" placeholder="ゴルフ場名・地名で航空写真を検索" value="${esc(S.roundMeta.course || '')}" style="${INP}"><button class="btn" data-a="search">検索</button></div>
     <div class="row" style="margin-top:8px"><button class="chip" data-a="gps">📍現在地へ移動</button><button class="chip" data-a="gpspt">📍現在地を記録点にする</button></div><div id="st" class="mu"></div>
-    <div class="row" style="margin-top:8px"><input id="cn" placeholder="コース名(保存用)" style="${INP}"><button class="chip" data-a="csave">この位置を保存</button></div>
+    <div class="row" style="margin-top:8px"><input id="cn" placeholder="よく行くコース名(地図位置を保存)" style="${INP}"><button class="chip" data-a="csave">この位置を保存</button></div>
     <div class="chips" style="margin-top:8px">${S.courses.map((c, i) => `<button class="chip" data-a="cgo" data-v="${i}">${esc(c.name)}</button><button class="chip" data-a="cdel" data-v="${i}">×</button>`).join('')}</div></div>`;
     }
 
@@ -738,7 +860,71 @@
     }
     const mapSVG = id => `<svg id="${id}" viewBox="0 0 360 560">${mapInner()}</svg>`;
 
-    /* ---------- 各タブ ---------- */
+    /* 共通：ゴルフ場検索＆使用コース（OUT/IN・PAR3/4/5）反映パネル */
+    function roundSetupUI(compact) {
+      const m = S.roundMeta;
+      const courses = allCourses();
+      const q = (S.courseSearchQ || '').trim().toLowerCase();
+      const filtered = q ? courses.filter(c => c.name.toLowerCase().includes(q)) : courses;
+      const curCourse = courses.find(c => c.name === m.course);
+      const routeKeys = curCourse && curCourse.routes ? Object.keys(curCourse.routes) : [];
+      const teeList = curCourse && curCourse.tees ? curCourse.tees : TEE_TYPES;
+      const totPar = Array.from({ length: 18 }, (_, i) => HX(i + 1).par || 4).reduce((a, b) => a + b, 0);
+
+      let parEditor = '';
+      if (S.parEditorOpen) {
+        parEditor = `<div style="margin-top:8px;padding:8px;background:#08150f;border-radius:8px;border:1px solid var(--ln)">
+          <div class="row" style="justify-content:space-between;margin-bottom:4px">
+            <span class="mu">各ホールをタップして PAR3 → PAR4 → PAR5 を切替（合計 PAR ${totPar}）</span>
+            <button class="chip" style="padding:2px 8px;font-size:12px" data-a="saveCoursePreset">このコースPARを登録</button>
+          </div>
+          <div class="mu">前半 1H〜9H</div>
+          <div class="par-grid">${Array.from({ length: 9 }, (_, i) => {
+            const h = i + 1, p = HX(h).par;
+            return `<div class="par-cell" data-a="cyclePar" data-v="${h}">${h}H<b>P${p}</b></div>`;
+          }).join('')}</div>
+          <div class="mu">後半 10H〜18H</div>
+          <div class="par-grid">${Array.from({ length: 9 }, (_, i) => {
+            const h = i + 10, p = HX(h).par;
+            return `<div class="par-cell" data-a="cyclePar" data-v="${h}">${h}H<b>P${p}</b></div>`;
+          }).join('')}</div>
+        </div>`;
+      }
+
+      return `<div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px">
+          <b style="color:var(--ac);font-size:15px">⛳ ゴルフ場・使用コース設定 ${m.course ? `<span class="badge">PAR ${totPar}</span>` : ''}</b>
+          ${!compact ? `<input type="date" data-rm="date" value="${esc(m.date)}" style="padding:4px 8px;font-size:13px">` : ''}
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <input type="text" id="courseSearchInput" value="${esc(S.courseSearchQ || m.course || '')}" placeholder="ゴルフ場名を検索（例: 富士スタジアム / 日野 / 琵琶湖）" style="flex:1">
+          <button class="btn" style="padding:8px 12px;font-size:13px" data-a="searchCourseDB">検索</button>
+        </div>
+        <div class="chips" style="margin-bottom:6px">
+          ${filtered.map(c => `<button class="chip ${m.course === c.name ? 'on' : ''}" style="padding:5px 10px;font-size:13px" data-a="pickCourse" data-v="${esc(c.name)}">${esc(c.name)}</button>`).join('')}
+        </div>
+        ${m.course && !curCourse ? `<div class="tip" style="margin:6px 0;font-size:13px">「<b>${esc(m.course)}</b>」が設定されています（未登録コースのため、下の「18H PAR一括編集」でPAR3/4/5を設定・登録できます）</div>` : ''}
+        ${routeKeys.length ? `
+          <label style="margin-top:4px">使用コース（OUT/IN・コース組合せ → 18HのPAR3/4/5に自動反映）</label>
+          <div class="chips" style="margin-bottom:6px">
+            ${routeKeys.map(rk => `<button class="chip ${m.route === rk ? 'on' : ''}" style="padding:5px 10px;font-size:13px" data-a="pickRoute" data-v="${esc(rk)}">${esc(rk)}</button>`).join('')}
+          </div>
+        ` : ''}
+        ${!compact ? `
+          <label style="margin-top:4px">使用ティ</label>
+          <div class="chips" style="margin-bottom:6px">
+            ${teeList.map(t => `<button class="chip ${m.tee === t ? 'on' : ''}" style="padding:5px 10px;font-size:13px" data-a="setTee" data-v="${esc(t)}">${esc(t)}</button>`).join('')}
+          </div>
+          <input type="text" data-rm="memo" value="${esc(m.memo || '')}" placeholder="天候・グリーン速さ・課題メモ" style="width:100%;font-size:13px;margin-bottom:6px">
+        ` : ''}
+        <div class="row" style="justify-content:space-between;margin-top:4px">
+          <button class="chip" style="padding:4px 10px;font-size:12px" data-a="toggleParEditor">${S.parEditorOpen ? '▲ 18H PAR一括編集を閉じる' : '▼ 18H PAR3/4/5 を確認・一括編集'}</button>
+          ${m.course ? `<span class="mu">選択中: <b>${esc(m.course)}</b> (${esc(m.route)})</span>` : '<span class="mu">ゴルフ場未選択</span>'}
+        </div>
+        ${parEditor}
+      </div>`;
+    }
+
     const chips = (key, opts, cur) => `<div class="chips">${opts.map((v, i) => `<button class="chip ${String(cur) == String(key == 'b' ? i : v) ? 'on' : ''}" data-a="form" data-k="${key}" data-v="${key == 'b' ? i : esc(v)}">${esc(v)}</button>`).join('')}</div>`;
 
     function tabMap() {
@@ -747,6 +933,7 @@
       const exp = (c, s) => { if (S.wedge[c]) return +S.wedge[c][SW.indexOf(s)] || 0; const r = S.bag.find(r => r[0] == c); return r ? +r[1] : 0; };
       const hTrks = holeTracks(S.cur);
       const nextShotNo = hTrks.length + 1;
+      const curH = HX(S.cur);
 
       let g = '';
       hTrks.forEach((t, i) => {
@@ -770,8 +957,9 @@
 
       const holeTabs = Array.from({ length: 18 }, (_, i) => {
         const h = i + 1;
+        const hx = HX(h);
         const cnt = holeTracks(h).length;
-        return `<button class="ht ${h == S.cur ? 'on' : ''} ${cnt > 0 ? 'dn' : ''}" data-a="hsel" data-v="${h}">${h}H<small>${cnt ? cnt + '打記録' : 'PAR' + HX(h).par}</small></button>`;
+        return `<button class="ht ${h == S.cur ? 'on' : ''} ${cnt > 0 ? 'dn' : ''}" data-a="hsel" data-v="${h}">${h}H<small>PAR${hx.par}${hx.yd ? ' ' + hx.yd + 'y' : ''}</small></button>`;
       }).join('');
 
       const rows = S.trk.map((t, globalIdx) => ({ t, globalIdx })).filter(x => (x.t.h || 1) === S.cur).map(({ t, globalIdx }, i) => {
@@ -785,11 +973,12 @@
         </div>`;
       }).join('');
 
-      return `<h2>連続ショット軌跡・番手記録 <span class="badge">${esc(S.roundMeta.course || '未選択')}</span></h2>
+      return `<h2>連続ショット軌跡・番手記録 <span class="badge">${esc(S.roundMeta.course || 'ゴルフ場未選択')}</span></h2>
+      ${roundSetupUI(true)}
       <div class="hts" id="ht">${holeTabs}</div>
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:6px">
-          <b style="color:var(--ac)">${S.cur}H（PAR ${HX(S.cur).par}）— ${nextShotNo}打目の設定</b>
+          <b style="color:var(--ac)">${S.cur}H（PAR ${curH.par}${curH.yd ? ' / ' + curH.yd + 'yd' : ''}）— ${nextShotNo}打目</b>
           <button class="chip ${f.chain ? 'on' : ''}" data-a="tchain">🔗連続入力: ${f.chain ? 'ON' : 'OFF'}</button>
         </div>
         <div class="row" style="justify-content:space-between">
@@ -824,35 +1013,6 @@
     const upH = o => { const i = S.holes.findIndex(x => x.h == o.h); if (i >= 0) S.holes[i] = o; else S.holes.push(o); S.holes.sort((a, b) => a.h - b.h); };
     const sg = n => (n > 0 ? '+' : '') + n;
 
-    function roundSetupUI() {
-      const m = S.roundMeta;
-      const courses = allCourses();
-      const curCourse = courses.find(c => c.name === m.course);
-      const teeList = curCourse && curCourse.tees ? curCourse.tees : TEE_TYPES;
-      return `<div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:8px">
-       <b style="color:var(--ac);font-size:15px">⛳ ラウンド設定・コース選択</b>
-       <input type="date" data-rm="date" value="${esc(m.date)}" style="padding:5px 8px;font-size:13px">
-      </div>
-      <label style="margin-bottom:4px">ゴルフ場を選択（リスト選択 または 直接入力）</label>
-      <div class="row" style="margin-bottom:8px">
-       <select id="courseSel" style="flex:1;min-width:160px">
-        <option value="">-- 登録済みコースから選択 --</option>
-        ${courses.map(c => `<option value="${esc(c.name)}" ${m.course === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
-       </select>
-      </div>
-      <div class="row" style="margin-bottom:10px">
-       <input type="text" data-rm="course" value="${esc(m.course)}" placeholder="ゴルフ場名を入力（例: 富士スタジアム北）" style="flex:1">
-       <button class="chip" data-a="saveCoursePreset" title="現在のPAR設定とともにゴルフ場をリスト保存">＋コース登録</button>
-      </div>
-      <label style="margin-bottom:4px">使用ティ</label>
-      <div class="chips" style="margin-bottom:6px">
-       ${teeList.map(t => `<button class="chip ${m.tee === t ? 'on' : ''}" data-a="setTee" data-v="${esc(t)}">${esc(t)}</button>`).join('')}
-      </div>
-      <input type="text" data-rm="memo" value="${esc(m.memo || '')}" placeholder="天候・グリーン速さ・課題メモ（例: 晴れ / 9.5ft / 100yd以内集中）" style="width:100%;font-size:13px">
-     </div>`;
-    }
-
     function savedRoundDetailUI() {
       if (S.viewRoundIdx === null || !S.rounds[S.viewRoundIdx]) return '';
       const r = S.rounds[S.viewRoundIdx];
@@ -868,7 +1028,7 @@
       <div class="row" style="justify-content:space-between;margin-bottom:6px">
        <div>
         <div style="font-weight:800;font-size:17px;color:var(--ac)">${esc(r.course || '名称未設定')}</div>
-        <div class="mu">${esc(r.d)} ｜ <span class="badge">${esc(r.tee || 'レギュラーティ')}</span></div>
+        <div class="mu">${esc(r.d)} ｜ ${esc(r.route || 'OUT → IN')} ｜ <span class="badge">${esc(r.tee || 'レギュラーティ')}</span></div>
        </div>
        <button class="chip" data-a="closeRoundView">閉じる ✕</button>
       </div>
@@ -916,7 +1076,7 @@
       let card = '';
       if (S.card) {
         card = `<div class="card">
-       <div style="margin-bottom:8px"><b>${esc(S.roundMeta.course || 'ゴルフ場未設定')}</b> <span class="badge">${esc(S.roundMeta.tee)}</span> <span class="mu">${esc(S.roundMeta.date)}</span></div>
+       <div style="margin-bottom:8px"><b>${esc(S.roundMeta.course || 'ゴルフ場未設定')}</b> <span class="badge">${esc(S.roundMeta.route)}</span> <span class="badge">${esc(S.roundMeta.tee)}</span> <span class="mu">${esc(S.roundMeta.date)}</span></div>
        <table><tr><th>H</th><th>PAR</th><th>スコア</th><th>パット</th><th>使用番手</th><th>ティ</th></tr>${Array.from({ length: 18 }, (_, i) => {
          const hNo = i + 1;
          const x = HX(hNo);
@@ -933,7 +1093,7 @@
         const rPt = rDn.reduce((a, b) => a + (b.p || 0), 0);
         return `<div class="card row" style="padding:10px 12px;cursor:pointer" data-a="viewRound" data-v="${idx}">
        <div style="flex:1">
-        <div style="font-weight:800">${esc(r.course || '名称未設定')} <span class="badge">${esc(r.tee || 'レギュラーティ')}</span></div>
+        <div style="font-weight:800">${esc(r.course || '名称未設定')} <span class="badge">${esc(r.route || 'OUT → IN')}</span> <span class="badge">${esc(r.tee || 'レギュラーティ')}</span></div>
         <div class="mu">${esc(r.d)} ｜ ${rDn.length}H完了 ｜ パット ${rPt}</div>
        </div>
        <div style="text-align:right">
@@ -943,7 +1103,7 @@
       </div>`;
       }).join('')}` : '';
 
-      return `${roundSetupUI()}
+      return `${roundSetupUI(false)}
      <div class="hts" id="ht">${tabs}</div>
      <div class="card row" style="justify-content:space-between"><b style="font-size:22px">${S.cur}H</b><span class="row" style="gap:6px;flex-wrap:nowrap"><label>PAR <input type="number" data-hk="par" value="${o.par}" style="${INP};width:64px;flex:none;padding:6px"></label><label>距離 <input type="number" data-hk="yd" value="${o.yd || ''}" placeholder="yd" style="${INP};width:80px;flex:none;padding:6px"></label></span></div>
      ${clubFlowUI}
@@ -986,7 +1146,7 @@
         const pt = dn.reduce((a, b) => a + (b.p || 0), 0);
         const ob = dn.reduce((a, b) => a + (b.ob || 0), 0);
         return `<div class="row" style="border-bottom:1px solid var(--ln);padding:6px 0">
-       <div style="flex:1"><b>${esc(r.course || '名称未設定')}</b> <span class="badge">${esc(r.tee || 'レギュラーティ')}</span><div class="mu">${esc(r.d)} / パット${pt} / OB${ob}</div></div>
+       <div style="flex:1"><b>${esc(r.course || '名称未設定')}</b> <span class="badge">${esc(r.route || 'OUT → IN')}</span> <span class="badge">${esc(r.tee || 'レギュラーティ')}</span><div class="mu">${esc(r.d)} / パット${pt} / OB${ob}</div></div>
        <b style="font-size:20px;color:var(--ac)">${tot}</b>
       </div>`;
       }).join('')}</div>` : '';
@@ -1155,15 +1315,50 @@
       if (a == 'tab') S.tab = v;
       else if (a == 'mode') S.mode = v;
       else if (a == 'setTee') { S.roundMeta.tee = v; }
+      /* ゴルフ場検索＆コース（OUT/IN・North/South・PAR3/4/5）反映 */
+      else if (a == 'searchCourseDB') {
+        const q = (document.getElementById('courseSearchInput').value || '').trim();
+        S.courseSearchQ = q;
+        if (q) {
+          const ok = applyCourseAndRoute(q, null);
+          if (!ok) {
+            S.roundMeta.course = q;
+            S.parEditorOpen = true;
+          }
+          if (GM) findPlace(q);
+        }
+      }
+      else if (a == 'pickCourse') {
+        S.courseSearchQ = v;
+        applyCourseAndRoute(v, null);
+        if (GM) findPlace(v);
+      }
+      else if (a == 'pickRoute') {
+        applyCourseAndRoute(S.roundMeta.course, v);
+      }
+      else if (a == 'toggleParEditor') {
+        S.parEditorOpen = !S.parEditorOpen;
+      }
+      else if (a == 'cyclePar') {
+        const hNo = +v;
+        const cur = { ...HX(hNo) };
+        cur.par = cur.par === 4 ? 5 : cur.par === 5 ? 3 : 4;
+        upH(cur);
+      }
       else if (a == 'saveCoursePreset') {
         const nm = (S.roundMeta.course || '').trim();
-        if (!nm) { alert('ゴルフ場名を入力してください'); return; }
+        if (!nm) { alert('上の検索欄にゴルフ場名を入力してください'); return; }
         const pars = Array.from({ length: 18 }, (_, i) => HX(i + 1).par || 4);
         const yds = Array.from({ length: 18 }, (_, i) => HX(i + 1).yd || 0);
+        const rt = S.roundMeta.route || 'OUT → IN';
         const i = S.customCourses.findIndex(c => c.name === nm);
-        const entry = { name: nm, tees: TEE_TYPES, pars, yds };
-        if (i >= 0) S.customCourses[i] = entry; else S.customCourses.push(entry);
-        alert(`「${nm}」のPAR・距離設定をコースリストに保存しました`);
+        if (i >= 0) {
+          if (!S.customCourses[i].routes) S.customCourses[i].routes = {};
+          S.customCourses[i].routes[rt] = { pars, yds };
+        } else {
+          S.customCourses.push({ name: nm, tees: TEE_TYPES, routes: { [rt]: { pars, yds } } });
+        }
+        alert(`「${nm}（${rt}）」のPAR3/4/5データを保存しました`);
       }
       else if (a == 'addBagClub') {
         const custom = (document.getElementById('addClubCustom').value || '').trim();
@@ -1202,7 +1397,7 @@
       }
       else if (a == 'loadRoundToEdit') {
         const r = S.rounds[+v]; if (!r) return;
-        S.roundMeta = { date: r.d, course: r.course || '', tee: r.tee || 'レギュラーティ', memo: r.memo || '' };
+        S.roundMeta = { date: r.d, course: r.course || '', route: r.route || 'OUT → IN', tee: r.tee || 'レギュラーティ', memo: r.memo || '' };
         S.holes = JSON.parse(JSON.stringify(r.holes || []));
         S.trk = JSON.parse(JSON.stringify(r.tracks || []));
         S.cur = 1; S.viewRoundIdx = null; S.card = false;
@@ -1255,6 +1450,7 @@
           S.rounds.push({
             d: S.roundMeta.date || new Date().toISOString().slice(0, 10),
             course: S.roundMeta.course || '名称未設定',
+            route: S.roundMeta.route || 'OUT → IN',
             tee: S.roundMeta.tee || 'レギュラーティ',
             memo: S.roundMeta.memo || '',
             holes: JSON.parse(JSON.stringify(S.holes)),
@@ -1293,7 +1489,7 @@
             meta: S.roundMeta,
             holes: S.holes.map(h => ({ ...h, clubsUsed: holeTracks(h.h).map(tk => `${tk.c}(${Math.round(dist(tk.a, tk.b))}yd)`) }))
           },
-          savedRounds: S.rounds.map(r => ({ date: r.d, course: r.course, tee: r.tee, score: (r.holes || []).reduce((a, b) => a + (b.s || 0), 0), putts: (r.holes || []).reduce((a, b) => a + (b.p || 0), 0) })),
+          savedRounds: S.rounds.map(r => ({ date: r.d, course: r.course, route: r.route, tee: r.tee, score: (r.holes || []).reduce((a, b) => a + (b.s || 0), 0), putts: (r.holes || []).reduce((a, b) => a + (b.p || 0), 0) })),
           bag: S.bag, wedge: S.wedge,
           shots: S.shots.map(s => ({ ...s, b: BANDS[s.b] })),
           actualVsTrackMan: trkGroups().map(x => ({ club: x.k, avgActual: x.avg, trackman: x.e, n: x.n }))
@@ -1306,9 +1502,18 @@
 
     document.addEventListener('change', e => {
       const t = e.target;
-      if (t.id === 'courseSel') {
-        if (t.value) { S.roundMeta.course = t.value; applyCoursePreset(t.value); save(); render(); }
-        return;
+      if (t.id === 'courseSearchInput') {
+        const q = t.value.trim();
+        S.courseSearchQ = q;
+        if (q) {
+          const ok = applyCourseAndRoute(q, null);
+          if (!ok) {
+            S.roundMeta.course = q;
+            S.parEditorOpen = true;
+          }
+          if (GM) findPlace(q);
+        }
+        save(); render(); return;
       }
       if (t.dataset.rm) {
         S.roundMeta[t.dataset.rm] = t.value; save(); render(); return;
