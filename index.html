@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Golf Coach - Googleマップ番手記憶＆ヤーデージブック</title>
+  <title>Golf Coach - Googleマップ番手記憶＆コース別ヤーデージブック</title>
   <style>
     :root {
       --bg: #0b1f17;
@@ -422,6 +422,24 @@
       border: 3px solid var(--ac);
       transform: scale(1.15);
     }
+
+    .yb-course-card {
+      background: #0a1f16;
+      border: 1.5px solid var(--ln);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+
+    .yb-course-card.on {
+      border-color: var(--ac);
+      background: #103224;
+    }
   </style>
 </head>
 <body>
@@ -440,66 +458,168 @@
     const CLUB_PRESETS = ['1W', '3W', '5W', '7W', '9W', '2UT', '3UT', '4UT', '5UT', '6UT', '7UT', '3I', '4I', '5I', '6I', '7I', '8I', '9I', 'PW', 'AW', 'SW', 'LW', 'PT'];
     const WEDGE_ANGLE_PRESETS = ['44°', '46°', '48°', '50°', '52°', '54°', '56°', '58°', '60°', '62°'];
 
-    const sh = (b, c, s, l, r) => ({ b, c, s, l, r });
-    const def = () => ({
-      bag: [
-        ['1W', 235, 255, 28], ['3W', 215, 232, 26], ['4UT', 200, 212, 22], ['7UT', 180, 190, 19],
-        ['6I', 165, 172, 16], ['7I', 155, 160, 15], ['8I', 143, 147, 13], ['9I', 130, 133, 12], ['PW', 118, 121, 10]
-      ],
-      wedge: { '48°': [105, 90, 70, 45], '52°': [95, 82, 62, 38], '56°': [85, 72, 54, 32], '58°': [78, 66, 48, 28] },
-      shots: [
-        sh(0, 'PW', 'フル', 'フェアウェイ', 'green'), sh(0, '52°', 'フル', 'ラフ', 'short'), sh(0, 'PW', '3/4', 'フェアウェイ', 'ok'),
-        sh(1, '56°', '3/4', 'フェアウェイ', 'short'), sh(1, '56°', '3/4', 'ラフ', 'short'), sh(1, '58°', 'フル', 'フェアウェイ', 'green'), sh(1, '56°', '3/4', 'フェアウェイ', 'miss'),
-        sh(2, '58°', 'ハーフ', 'ラフ', 'green'), sh(2, '58°', 'ハーフ', 'バンカー越え', 'over'), sh(2, '56°', 'ハーフ', 'フェアウェイ', 'ok'),
-        sh(3, '58°', '1/4', 'ラフ', 'ok'), sh(3, '58°', 'ハーフ', '傾斜', 'miss'), sh(4, '58°', 'ランニング', 'ラフ', 'green'), sh(4, '58°', '1/4', 'バンカー', 'miss'), sh(4, '52°', 'ランニング', 'フェアウェイ', 'ok')
-      ],
-      roundMeta: { date: new Date().toISOString().slice(0, 10), course: '', route: 'OUT → IN', tee: 'レギュラーティ', memo: '', lat: null, lng: null },
-      courseSearchQ: '',
-      osmCandidates: [],
-      osmStatus: '',
-      osmHolesRaw: [],
-      parEditorOpen: false,
-      customCourses: [],
-      viewRoundIdx: null,
-      holes: [], cur: 1, card: false, rounds: [],
-      ov: null, pin: { lat: 36.2, lng: 138.25 }, gm: { c: { lat: 36.2, lng: 138.25 }, z: 5 }, courses: [], pinSet: false,
-      trk: [],
-      showAllTrk: true,
-      tf: { c: '1W', s: 'フル', r: 'fw', p: null, chain: true },
-      yb: {
-        holes: {},
-        tool: 'pen',
-        color: '#e11d48',
-        size: 3,
-        textDraft: '1W狙い 240Y'
-      },
-      tab: 'map', tgt: { x: 180, y: 130 }, me: { x: 180, y: 520 }, mode: 'target',
-      form: { b: 1, c: '56°', s: '3/4', l: 'フェアウェイ', r: 'green' }, hf: { h: 5, s: 5, p: 2 }
+    const createEmptyYBBook = (id, name, pars, yds) => ({
+      id: id || ('yb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+      name: name || 'マイコース 1',
+      updatedAt: new Date().toISOString().slice(0, 10),
+      pars: pars ? [...pars] : Array(18).fill(4),
+      yds: yds ? [...yds] : Array(18).fill(0),
+      holes: {}
     });
+
+    const sh = (b, c, s, l, r) => ({ b, c, s, l, r });
+    const def = () => {
+      const initBook = createEmptyYBBook('yb_default', 'マイコース 1');
+      return {
+        bag: [
+          ['1W', 235, 255, 28], ['3W', 215, 232, 26], ['4UT', 200, 212, 22], ['7UT', 180, 190, 19],
+          ['6I', 165, 172, 16], ['7I', 155, 160, 15], ['8I', 143, 147, 13], ['9I', 130, 133, 12], ['PW', 118, 121, 10]
+        ],
+        wedge: { '48°': [105, 90, 70, 45], '52°': [95, 82, 62, 38], '56°': [85, 72, 54, 32], '58°': [78, 66, 48, 28] },
+        shots: [
+          sh(0, 'PW', 'フル', 'フェアウェイ', 'green'), sh(0, '52°', 'フル', 'ラフ', 'short'), sh(0, 'PW', '3/4', 'フェアウェイ', 'ok'),
+          sh(1, '56°', '3/4', 'フェアウェイ', 'short'), sh(1, '56°', '3/4', 'ラフ', 'short'), sh(1, '58°', 'フル', 'フェアウェイ', 'green'), sh(1, '56°', '3/4', 'フェアウェイ', 'miss'),
+          sh(2, '58°', 'ハーフ', 'ラフ', 'green'), sh(2, '58°', 'ハーフ', 'バンカー越え', 'over'), sh(2, '56°', 'ハーフ', 'フェアウェイ', 'ok'),
+          sh(3, '58°', '1/4', 'ラフ', 'ok'), sh(3, '58°', 'ハーフ', '傾斜', 'miss'), sh(4, '58°', 'ランニング', 'ラフ', 'green'), sh(4, '58°', '1/4', 'バンカー', 'miss'), sh(4, '52°', 'ランニング', 'フェアウェイ', 'ok')
+        ],
+        roundMeta: { date: new Date().toISOString().slice(0, 10), course: '', route: 'OUT → IN', tee: 'レギュラーティ', memo: '', lat: null, lng: null },
+        courseSearchQ: '',
+        osmCandidates: [],
+        osmStatus: '',
+        osmHolesRaw: [],
+        parEditorOpen: false,
+        customCourses: [],
+        viewRoundIdx: null,
+        holes: [], cur: 1, card: false, rounds: [],
+        ov: null, pin: { lat: 36.2, lng: 138.25 }, gm: { c: { lat: 36.2, lng: 138.25 }, z: 5 }, courses: [], pinSet: false,
+        trk: [],
+        showAllTrk: true,
+        tf: { c: '1W', s: 'フル', r: 'fw', p: null, chain: true },
+        yb: {
+          activeId: initBook.id,
+          books: [initBook],
+          tool: 'pen',
+          color: '#e11d48',
+          size: 3,
+          textDraft: '1W狙い 240Y'
+        },
+        tab: 'map', tgt: { x: 180, y: 130 }, me: { x: 180, y: 520 }, mode: 'target',
+        form: { b: 1, c: '56°', s: '3/4', l: 'フェアウェイ', r: 'green' }, hf: { h: 5, s: 5, p: 2 }
+      };
+    };
 
     let S = def();
     try {
       const t = localStorage.getItem('golf-coach-gm-v1');
       if (t) S = Object.assign(def(), JSON.parse(t));
     } catch (e) {}
-    if (!S.roundMeta) S.roundMeta = { date: new Date().toISOString().slice(0, 10), course: '', route: 'OUT → IN', tee: 'レギュラーティ', memo: '', lat: null, lng: null };
-    if (!S.roundMeta.route) S.roundMeta.route = 'OUT → IN';
-    if (!S.customCourses) S.customCourses = [];
-    if (!S.osmCandidates) S.osmCandidates = [];
-    if (!S.osmHolesRaw) S.osmHolesRaw = [];
-    if (!S.yb) S.yb = { holes: {}, tool: 'pen', color: '#e11d48', size: 3, textDraft: '1W狙い 240Y' };
-    if (!S.yb.holes) S.yb.holes = {};
-    if (typeof S.tf.chain === 'undefined') S.tf.chain = true;
-    if (typeof S.showAllTrk === 'undefined') S.showAllTrk = true;
-    if (!RES[S.tf.r]) S.tf.r = 'fw';
 
+    function migrateState() {
+      if (!S.roundMeta) S.roundMeta = { date: new Date().toISOString().slice(0, 10), course: '', route: 'OUT → IN', tee: 'レギュラーティ', memo: '', lat: null, lng: null };
+      if (!S.roundMeta.route) S.roundMeta.route = 'OUT → IN';
+      if (!S.customCourses) S.customCourses = [];
+      if (!S.osmCandidates) S.osmCandidates = [];
+      if (!S.osmHolesRaw) S.osmHolesRaw = [];
+      if (typeof S.tf.chain === 'undefined') S.tf.chain = true;
+      if (typeof S.showAllTrk === 'undefined') S.showAllTrk = true;
+      if (!RES[S.tf.r]) S.tf.r = 'fw';
+
+      if (!S.yb) {
+        const b = createEmptyYBBook('yb_default', S.roundMeta.course || 'マイコース 1');
+        S.yb = { activeId: b.id, books: [b], tool: 'pen', color: '#e11d48', size: 3, textDraft: '1W狙い 240Y' };
+      }
+      // 旧バージョン（単一コース形式 S.yb.holes）からの自動移行
+      if (!Array.isArray(S.yb.books) || S.yb.books.length === 0) {
+        const legacyHoles = S.yb.holes || {};
+        const initName = (S.roundMeta && S.roundMeta.course) ? S.roundMeta.course : 'マイコース 1';
+        const b = createEmptyYBBook('yb_default', initName);
+        b.holes = legacyHoles;
+        S.yb.books = [b];
+        S.yb.activeId = b.id;
+        delete S.yb.holes;
+      }
+      if (!S.yb.books.some(b => b.id === S.yb.activeId)) {
+        S.yb.activeId = S.yb.books[0].id;
+      }
+    }
+    migrateState();
+
+    /* =========================================================================
+       大容量保存（localStorage + IndexedDB 二重バックアップ）
+       ※複数のゴルフ場（各18ホール）のコース画像を安全に保持するため
+       ========================================================================= */
+    const IDB_NAME = 'golf-coach-db';
+    const IDB_STORE = 'state';
+
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject('No IDB');
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveToIDB(dataObj) {
+      try {
+        const db = await openIDB();
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(dataObj, 'main');
+      } catch (e) {}
+    }
+
+    async function loadFromIDB() {
+      try {
+        const db = await openIDB();
+        return await new Promise(resolve => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get('main');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    let storageNotice = '';
     const save = () => {
       try {
         localStorage.setItem('golf-coach-gm-v1', JSON.stringify(S));
+        storageNotice = '';
       } catch (e) {
-        console.warn('保存容量の上限に近づいています', e);
+        storageNotice = '※画像が増えたため大容量ストレージ(IndexedDB)へ保存中です。定期的なJSON書き出しもおすすめです。';
       }
+      saveToIDB(S);
     };
+
+    // 起動時にIndexedDB側に新しいデータがあれば復元
+    loadFromIDB().then(idbData => {
+      if (idbData && idbData.yb && Array.isArray(idbData.yb.books)) {
+        const lsBooksCount = (S.yb && S.yb.books) ? S.yb.books.length : 0;
+        const idbBooksCount = idbData.yb.books.length;
+        const lsImgCount = countYBImages(S);
+        const idbImgCount = countYBImages(idbData);
+        if (idbBooksCount > lsBooksCount || idbImgCount > lsImgCount) {
+          S = Object.assign(def(), idbData);
+          migrateState();
+          render();
+        }
+      }
+    });
+
+    function countYBImages(stateObj) {
+      let c = 0;
+      ((stateObj.yb && stateObj.yb.books) || []).forEach(b => {
+        Object.values(b.holes || {}).forEach(h => { if (h && h.img) c++; });
+      });
+      return c;
+    }
+
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
 
@@ -518,8 +638,73 @@
     }
 
     /* =========================================================================
-       ヤーデージブック（ホール別レイアウト画像＋自由書き込み・矢印・ヤード計測）
+       ゴルフ場別 ヤーデージブック管理ヘルパー
        ========================================================================= */
+    function getActiveYBBook() {
+      let book = S.yb.books.find(b => b.id === S.yb.activeId);
+      if (!book) {
+        book = S.yb.books[0] || createEmptyYBBook('yb_default', 'マイコース 1');
+        if (!S.yb.books.length) S.yb.books.push(book);
+        S.yb.activeId = book.id;
+      }
+      if (!book.holes) book.holes = {};
+      if (!book.pars) book.pars = Array(18).fill(4);
+      if (!book.yds) book.yds = Array(18).fill(0);
+      return book;
+    }
+
+    function getYB(h) {
+      const book = getActiveYBBook();
+      const k = String(h);
+      if (!book.holes[k]) {
+        book.holes[k] = { img: null, w: 800, h: 420, items: [], ydPerPx: null, note: '' };
+      }
+      return book.holes[k];
+    }
+
+    function addOrSwitchYBBook(courseName, copyParsFromCurrent) {
+      const nm = (courseName || '').trim();
+      if (!nm) return null;
+      const existing = S.yb.books.find(b => b.name === nm);
+      if (existing) {
+        S.yb.activeId = existing.id;
+        syncYBBookToRoundMeta(existing);
+        return existing;
+      }
+      const pars = copyParsFromCurrent ? Array.from({ length: 18 }, (_, i) => HX(i + 1).par || 4) : Array(18).fill(4);
+      const yds = copyParsFromCurrent ? Array.from({ length: 18 }, (_, i) => HX(i + 1).yd || 0) : Array(18).fill(0);
+      const newBook = createEmptyYBBook(null, nm, pars, yds);
+      S.yb.books.push(newBook);
+      S.yb.activeId = newBook.id;
+      syncYBBookToRoundMeta(newBook);
+      return newBook;
+    }
+
+    function syncYBBookToRoundMeta(book) {
+      if (!book) return;
+      S.roundMeta.course = book.name;
+      if (Array.isArray(book.pars) && book.pars.length === 18) {
+        for (let i = 1; i <= 18; i++) {
+          const cur = HX(i);
+          cur.par = book.pars[i - 1] || 4;
+          if (book.yds && book.yds[i - 1]) cur.yd = book.yds[i - 1];
+          upH(cur);
+        }
+      }
+    }
+
+    function bookStats(book) {
+      let imgCnt = 0, drawCnt = 0, noteCnt = 0;
+      for (let i = 1; i <= 18; i++) {
+        const h = book.holes && book.holes[String(i)];
+        if (!h) continue;
+        if (h.img) imgCnt++;
+        if ((h.items && h.items.length > 0)) drawCnt++;
+        if (h.note && h.note.trim()) noteCnt++;
+      }
+      return { imgCnt, drawCnt, noteCnt };
+    }
+
     const SAMPLE_YB_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" width="840" height="420" viewBox="0 0 840 420">
         <rect width="840" height="420" fill="#ffffff"/>
@@ -553,14 +738,6 @@
       </svg>
     `);
 
-    function getYB(h) {
-      const k = String(h);
-      if (!S.yb.holes[k]) {
-        S.yb.holes[k] = { img: null, w: 800, h: 420, items: [], ydPerPx: null, note: '' };
-      }
-      return S.yb.holes[k];
-    }
-
     let ybImgCache = {};
     let ybDrawing = false;
     let ybCurrentItem = null;
@@ -579,7 +756,7 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        cb(c.toDataURL('image/jpeg', 0.85), w, h);
+        cb(c.toDataURL('image/jpeg', 0.8), w, h);
       };
       img.src = dataUrl;
     }
@@ -599,6 +776,7 @@
       const cvs = document.getElementById('ybCanvas');
       if (!cvs) return;
       const d = getYB(S.cur);
+      const book = getActiveYBBook();
       cvs.width = d.w || 800;
       cvs.height = d.h || 420;
       const ctx = cvs.getContext('2d');
@@ -680,12 +858,13 @@
         ctx.lineWidth = 1;
         for (let x = 0; x < cvs.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cvs.height); ctx.stroke(); }
         for (let y = 0; y < cvs.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cvs.width, y); ctx.stroke(); }
-        ctx.fillStyle = '#6b7280';
+        ctx.fillStyle = '#374151';
         ctx.font = 'bold 20px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`${S.cur}H のコースレイアウト画像を上のボタンから読み込んでください`, cvs.width / 2, cvs.height / 2 - 12);
+        ctx.fillText(`【${book.name}】 ${S.cur}H のコースレイアウト画像を読み込み`, cvs.width / 2, cvs.height / 2 - 12);
         ctx.font = '15px sans-serif';
-        ctx.fillText('（画像なしでもこのまま手書きメモ・矢印を描けます）', cvs.width / 2, cvs.height / 2 + 18);
+        ctx.fillStyle = '#6b7280';
+        ctx.fillText('上の「📷 コース図を保存」から写真を選ぶとこのゴルフ場専用で保存されます', cvs.width / 2, cvs.height / 2 + 18);
         paintAnnotations();
       }
     }
@@ -709,12 +888,14 @@
         const pt = getCanvasPt(cvs, e);
         const tool = S.yb.tool;
         const d = getYB(S.cur);
+        const book = getActiveYBBook();
 
         if (tool === 'text') {
           const txt = (document.getElementById('ybTextInput')?.value || S.yb.textDraft || '').trim();
           if (txt) {
             S.yb.textDraft = txt;
             d.items.push({ type: 'text', x: pt.x, y: pt.y, text: txt, color: S.yb.color });
+            book.updatedAt = new Date().toISOString().slice(0, 10);
             save();
             renderYardageCanvas();
           }
@@ -761,6 +942,7 @@
         if (!ybDrawing || !ybCurrentItem) return;
         ybDrawing = false;
         const d = getYB(S.cur);
+        const book = getActiveYBBook();
 
         if (S.yb.tool === 'calib') {
           const px = Math.hypot(ybCurrentItem.x2 - ybCurrentItem.x1, ybCurrentItem.y2 - ybCurrentItem.y1);
@@ -773,6 +955,7 @@
             }
           }
           ybCurrentItem = null;
+          book.updatedAt = new Date().toISOString().slice(0, 10);
           save();
           render();
           return;
@@ -780,6 +963,7 @@
 
         d.items.push(ybCurrentItem);
         ybCurrentItem = null;
+        book.updatedAt = new Date().toISOString().slice(0, 10);
         save();
         renderYardageCanvas();
       };
@@ -936,6 +1120,12 @@
       } catch (err) {
         S.osmStatus = `⚠️ 「${cand.name}」のPARデータ取得がタイムアウトしました。手動でPAR3/4/5を設定できます。`;
         S.parEditorOpen = true;
+      }
+
+      // 同名のヤーデージブックがすでに登録されていれば自動切替
+      const matchedBook = S.yb.books.find(b => b.name === cand.name);
+      if (matchedBook) {
+        S.yb.activeId = matchedBook.id;
       }
 
       save();
@@ -1298,7 +1488,7 @@
         parEditor = `<div style="margin-top:8px;padding:8px;background:#08150f;border-radius:8px;border:1px solid var(--ln)">
           <div class="row" style="justify-content:space-between;margin-bottom:4px">
             <span class="mu">各ホールをタップして PAR3 → PAR4 → PAR5 を切替（合計 PAR ${totPar}）</span>
-            <button class="chip" style="padding:2px 8px;font-size:12px" data-a="saveCoursePreset">マイコースに保存</button>
+            <button class="chip" style="padding:2px 8px;font-size:12px" data-a="saveCoursePreset">マイコース＆ヤーデージブックに保存</button>
           </div>
           <div class="mu">前半 1H〜9H</div>
           <div class="par-grid">${Array.from({ length: 9 }, (_, i) => {
@@ -1348,7 +1538,7 @@
           ${!compact ? `<input type="date" data-rm="date" value="${esc(m.date)}" style="padding:4px 8px;font-size:13px">` : ''}
         </div>
         <div class="row" style="margin-bottom:6px">
-          <input type="text" id="courseSearchInput" value="${esc(S.courseSearchQ || m.course || '')}" placeholder="ゴルフ場名を入力（例: 富士スタジアム / 高槻 / 日野）" style="flex:1">
+          <input type="text" id="courseSearchInput" value="${esc(S.courseSearchQ || m.course || '')}" placeholder="ゴルフ場名を入力（例: 日野 / 高槻 / 富士スタジアム）" style="flex:1">
           <button class="btn" style="padding:8px 12px;font-size:13px" data-a="searchOsm">検索</button>
         </div>
         ${S.osmStatus ? `<div class="tip" style="margin:6px 0;font-size:13px">${esc(S.osmStatus)}</div>` : ''}
@@ -1607,7 +1797,7 @@
      <div class="mu">${x.short > x.over && x.short >= 2 ? '▼ショート傾向' : x.over > x.short && x.over >= 2 ? '▲オーバー傾向' : '縦距離の偏りは小さい'}(S${x.short}/O${x.over})</div></div>`;
       }).join('');
       const g = {}; A.forEach(s => { const k = s.c + ' ' + s.s; (g[k] = g[k] || []).push(s); });
-      const rk = Object.entries(g).map(([k, v]) => ({ k, ...stat(v) })).filter(x => x.n >= 2).sort((a, b) => pc(b.on, b.n) - pc(a.on, b.n));
+      const rk = Object.entries(g).map(([k, v]) => ({ k, ...stat(v) })).filter(x => x.n >= 2).sort((a, b) => pc(b.on, b.n) - pc(a.on, a.n));
       const hs = S.holes.filter(x => x.s > 0), avg = k => hs.length ? (hs.reduce((a, b) => a + b[k], 0) / hs.length).toFixed(1) : '-';
 
       const roundSummary = S.rounds.length ? `<h2>ゴルフ場・ティ別 ラウンド推移</h2><div class="card">${S.rounds.slice().reverse().map(r => {
@@ -1723,22 +1913,64 @@
 
     function tabCourse() {
       const yb = S.yb;
+      const book = getActiveYBBook();
       const d = getYB(S.cur);
       const hx = HX(S.cur);
       const colors = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#111827'];
+      const curCourseName = (S.roundMeta && S.roundMeta.course || '').trim();
+      const hasCurCourseInBooks = curCourseName && yb.books.some(b => b.name === curCourseName);
+
+      const booksListUI = yb.books.map(b => {
+        const isAct = b.id === book.id;
+        const st = bookStats(b);
+        return `<div class="yb-course-card ${isAct ? 'on' : ''}" data-a="ybSelectBook" data-v="${esc(b.id)}">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:15px;color:${isAct ? 'var(--ac)' : 'var(--tx)'}">
+              ${isAct ? '📘 ' : '📕 '}${esc(b.name)}
+            </div>
+            <div class="mu" style="font-size:12px">図面 ${st.imgCnt}/18H ・ 書き込み ${st.drawCnt}H ・ メモ ${st.noteCnt}H（更新: ${esc(b.updatedAt || '-')}）</div>
+          </div>
+          <div class="row" style="gap:4px;flex-wrap:nowrap" onclick="event.stopPropagation()">
+            <button class="chip" style="padding:4px 8px;font-size:11px" data-a="ybRenameBook" data-v="${esc(b.id)}">名前変更</button>
+            ${yb.books.length > 1 ? `<button class="del-x" data-a="ybDeleteBook" data-v="${esc(b.id)}">削除</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+
       const holeTabs = Array.from({ length: 18 }, (_, i) => {
         const h = i + 1;
         const hInfo = HX(h);
-        const hasImg = !!(S.yb.holes[String(h)] && (S.yb.holes[String(h)].img || (S.yb.holes[String(h)].items || []).length));
-        return `<button class="ht ${h == S.cur ? 'on' : ''} ${hasImg ? 'dn' : ''}" data-a="hsel" data-v="${h}">${h}H<small>PAR${hInfo.par}${hasImg ? ' 📘' : ''}</small></button>`;
+        const hObj = book.holes && book.holes[String(h)];
+        const hasData = !!(hObj && (hObj.img || (hObj.items && hObj.items.length) || (hObj.note && hObj.note.trim())));
+        return `<button class="ht ${h == S.cur ? 'on' : ''} ${hasData ? 'dn' : ''}" data-a="hsel" data-v="${h}">${h}H<small>PAR${hInfo.par}${hasData ? ' 📘' : ''}</small></button>`;
       }).join('');
 
-      return `<h2>📘 ヤーデージブック（ホール別コース図・自由書き込み）</h2>
+      return `<h2>📚 ゴルフ場別 ヤーデージブック管理</h2>
+      <div class="card">
+        <div class="mu" style="margin-bottom:6px">ゴルフ場ごとに18ホール分の図面・書き込み・攻略メモを分けて保存できます（例：日野ゴルフ倶楽部、高槻ゴルフ倶楽部 など）</div>
+        ${booksListUI}
+        <div class="row" style="margin-top:8px">
+          <input type="text" id="ybNewCourseName" placeholder="新しいゴルフ場名（例: 日野ゴルフ倶楽部 / 高槻GC）" style="flex:1">
+          <button class="btn" style="padding:8px 12px;font-size:13px" data-a="ybAddBook">＋新規コース追加</button>
+        </div>
+        ${(curCourseName && !hasCurCourseInBooks) ? `
+          <div style="margin-top:8px">
+            <button class="chip on" style="width:100%;text-align:center" data-a="ybCreateFromRoundCourse">＋ 現在選択中の「${esc(curCourseName)}」のヤーデージブックを作成</button>
+          </div>
+        ` : ''}
+        <div class="row" style="margin-top:8px;justify-content:space-between">
+          <button class="chip" style="padding:5px 10px;font-size:12px" data-a="ybSaveSnapshot">💾 上書き保存確定（${esc(book.name)}）</button>
+          <button class="chip" style="padding:5px 10px;font-size:12px" data-a="ybExportSingle">📤 このコースだけ書き出し</button>
+        </div>
+        ${storageNotice ? `<div class="mu" style="color:var(--ac);margin-top:6px">${esc(storageNotice)}</div>` : ''}
+      </div>
+
+      <h2>📘 ${esc(book.name)} — ホール別コース図</h2>
       <div class="hts" id="ht">${holeTabs}</div>
 
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <b style="font-size:17px;color:var(--ac)">${S.cur}H（PAR ${hx.par}${hx.yd ? ' / ' + hx.yd + 'yd' : ''}）</b>
+          <b style="font-size:17px;color:var(--ac)">${esc(book.name)} ${S.cur}H（PAR ${hx.par}${hx.yd ? ' / ' + hx.yd + 'yd' : ''}）</b>
           <div class="row" style="gap:6px">
             <label class="btn" style="margin:0;padding:7px 12px;font-size:13px;cursor:pointer">📷 コース図を保存<input type="file" accept="image/*" id="ybFile" hidden></label>
             <button class="chip" style="padding:6px 10px;font-size:13px" data-a="ybSample">サンプル図</button>
@@ -1779,7 +2011,7 @@
         </div>
 
         <div class="tip" style="margin:6px 0;font-size:13px">${
-          yb.tool === 'pen' ? '指やペンでなぞると自由な線（狙い筋・傾斜・ハザード境界）を描けます。' :
+          yb.tool === 'pen' ? '指やペンでなぞると自由な線（狙い筋・傾斜・ハザード境界）を描けます。描いた瞬間に自動保存されます。' :
           yb.tool === 'arrow' ? '打つ地点から狙い所までドラッグすると矢印を引けます。' :
           yb.tool === 'calib' ? '図上の「250Y」や「100Y」など距離が分かっている2点間をドラッグして基準ヤードを入力します。' :
           yb.tool === 'measure' ? '2点間をドラッグすると距離（ヤード）を計測して図上に残せます。' :
@@ -1791,7 +2023,7 @@
         </div>
 
         <div style="margin-top:10px">
-          <label>${S.cur}H 攻略メモ・グリーン傾斜・ティショット番手計画</label>
+          <label>【${esc(book.name)}】 ${S.cur}H 攻略メモ・グリーン傾斜・ティショット番手計画</label>
           <textarea data-ybnote="1" placeholder="例: ティショットは左バンカー右端狙い（230yd）。セカンドは打ち上げ＋10yd見る。グリーンは奥から速い。" style="min-height:68px;margin-top:4px">${esc(d.note || '')}</textarea>
         </div>
 
@@ -1803,8 +2035,12 @@
 
       <h2>Google Maps APIキー（航空写真用）</h2>
       <div class="card"><input id="gkey" type="password" placeholder="AIza..." value="${esc(GKEY)}" style="width:100%"><p class="mu">この端末のブラウザにだけ保存され、バックアップJSONには含まれません。「振り返り」タブでGoogleマップ航空写真が表示されます。</p></div>
-      <h2>バックアップ（ヤーデージブック画像・書き込み含む）</h2>
-      <div class="card row"><button class="btn" data-a="export">JSON書き出し</button><label class="btn g" style="margin:0">復元<input type="file" accept=".json" id="restore" hidden></label><button class="btn g" data-a="reset">初期データに戻す</button></div>`;
+      <h2>全データ バックアップ・復元（全ゴルフ場のヤーデージブック含む）</h2>
+      <div class="card row">
+        <button class="btn" data-a="export">全データJSON書き出し</button>
+        <label class="btn g" style="margin:0">復元 / コース読込<input type="file" accept=".json" id="restore" hidden></label>
+        <button class="btn g" data-a="reset">初期データに戻す</button>
+      </div>`;
     }
 
     const TABS = [['score', '⛳', 'スコア'], ['map', '🗺', '振り返り'], ['ana', '📊', '分析AI'], ['bag', '🏌', 'My Bag'], ['course', '📘', 'コース図']];
@@ -1857,6 +2093,68 @@
       if (a == 'tab') S.tab = v;
       else if (a == 'mode') S.mode = v;
       else if (a == 'setTee') { S.roundMeta.tee = v; }
+      else if (a == 'ybAddBook') {
+        const inp = document.getElementById('ybNewCourseName');
+        const nm = (inp ? inp.value : '').trim();
+        if (!nm) { alert('追加するゴルフ場名を入力してください（例: 日野ゴルフ倶楽部）'); return; }
+        addOrSwitchYBBook(nm, false);
+        S.cur = 1;
+      }
+      else if (a == 'ybCreateFromRoundCourse') {
+        const nm = (S.roundMeta && S.roundMeta.course || '').trim();
+        if (nm) {
+          addOrSwitchYBBook(nm, true);
+          S.cur = 1;
+        }
+      }
+      else if (a == 'ybSelectBook') {
+        const target = S.yb.books.find(x => x.id === v);
+        if (target) {
+          S.yb.activeId = target.id;
+          syncYBBookToRoundMeta(target);
+        }
+      }
+      else if (a == 'ybRenameBook') {
+        const target = S.yb.books.find(x => x.id === v);
+        if (target) {
+          const nextName = prompt('ゴルフ場名を変更してください', target.name);
+          if (nextName && nextName.trim()) {
+            target.name = nextName.trim();
+            target.updatedAt = new Date().toISOString().slice(0, 10);
+            if (target.id === S.yb.activeId) S.roundMeta.course = target.name;
+          }
+        }
+      }
+      else if (a == 'ybDeleteBook') {
+        const idx = S.yb.books.findIndex(x => x.id === v);
+        if (idx >= 0 && S.yb.books.length > 1) {
+          const nm = S.yb.books[idx].name;
+          if (!confirm(`「${nm}」のヤーデージブック（全18Hの図面・書き込み）を削除しますか？`)) return;
+          S.yb.books.splice(idx, 1);
+          S.yb.activeId = S.yb.books[0].id;
+          syncYBBookToRoundMeta(S.yb.books[0]);
+        }
+      }
+      else if (a == 'ybSaveSnapshot') {
+        const book = getActiveYBBook();
+        book.pars = Array.from({ length: 18 }, (_, i) => HX(i + 1).par || 4);
+        book.yds = Array.from({ length: 18 }, (_, i) => HX(i + 1).yd || 0);
+        book.updatedAt = new Date().toISOString().slice(0, 10);
+        save();
+        b.textContent = `✅ 「${book.name}」を保存しました`;
+        setTimeout(() => render(), 1200);
+        return;
+      }
+      else if (a == 'ybExportSingle') {
+        const book = getActiveYBBook();
+        const payload = { type: 'single_yardage_book', book };
+        const u = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+        const l = document.createElement('a');
+        l.href = u;
+        l.download = `yardage-${book.name.replace(/[\\/:*?"<>|]/g, '_')}.json`;
+        l.click();
+        return;
+      }
       else if (a == 'ybTool') { S.yb.tool = v; }
       else if (a == 'ybColor') { S.yb.color = v; }
       else if (a == 'ybSize') { S.yb.size = +v; }
@@ -1946,6 +2244,8 @@
             if (c.yds && c.yds[i - 1]) cur.yd = c.yds[i - 1];
             upH(cur);
           }
+          const matchedBook = S.yb.books.find(bk => bk.name === c.name);
+          if (matchedBook) S.yb.activeId = matchedBook.id;
         }
       }
       else if (a == 'toggleParEditor') {
@@ -1967,7 +2267,8 @@
         const entry = { name: nm, route: rt, pars, yds, lat: S.roundMeta.lat, lng: S.roundMeta.lng };
         const i = S.customCourses.findIndex(c => c.name === nm);
         if (i >= 0) S.customCourses[i] = entry; else S.customCourses.push(entry);
-        alert(`「${nm}」のPAR3/4/5データをマイコースに保存しました`);
+        addOrSwitchYBBook(nm, true);
+        alert(`「${nm}」をマイコース＆ヤーデージブックに保存しました`);
       }
       else if (a == 'addBagClub') {
         const custom = (document.getElementById('addClubCustom').value || '').trim();
@@ -2113,6 +2414,16 @@
         const q = e.target.value.trim();
         if (q) searchJapanGolfCourses(q);
       }
+      if (e.key === 'Enter' && e.target && e.target.id === 'ybNewCourseName') {
+        e.preventDefault();
+        const nm = e.target.value.trim();
+        if (nm) {
+          addOrSwitchYBBook(nm, false);
+          S.cur = 1;
+          save();
+          render();
+        }
+      }
     });
 
     document.addEventListener('change', e => {
@@ -2121,30 +2432,65 @@
         S.roundMeta[t.dataset.rm] = t.value; save(); render(); return;
       }
       if (t.dataset.ybnote) {
-        getYB(S.cur).note = t.value; save(); return;
+        getYB(S.cur).note = t.value;
+        getActiveYBBook().updatedAt = new Date().toISOString().slice(0, 10);
+        save();
+        return;
       }
       if (t.id === 'ybTextInput') {
         S.yb.textDraft = t.value; save(); return;
       }
-      if (t.dataset.hk) { const o = { ...HX(S.cur) }; o[t.dataset.hk] = Math.max(0, +t.value || 0); upH(o); save(); render(); return; }
+      if (t.dataset.hk) {
+        const o = { ...HX(S.cur) };
+        o[t.dataset.hk] = Math.max(0, +t.value || 0);
+        upH(o);
+        const book = getActiveYBBook();
+        if (t.dataset.hk === 'par') book.pars[S.cur - 1] = o.par;
+        if (t.dataset.hk === 'yd') book.yds[S.cur - 1] = o.yd;
+        save(); render(); return;
+      }
       if (t.id == 'gq') { if (t.value.trim()) findPlace(t.value.trim()); return; }
       if (t.id == 'gkey' || t.id == 'gkeyMap') { GKEY = t.value.trim(); try { localStorage.setItem('golf-gm-key', GKEY); } catch (x) {} window.__gmL = 0; render(); return; }
       if (t.dataset.f) { setPath(t.dataset.f, t.value); save(); if (S.tab == 'bag') return; render(); }
       if (t.id == 'ybFile' && t.files[0]) {
         const r = new FileReader();
         r.onload = () => {
-          compressImageDataUrl(r.result, 960, (compUrl, w, h) => {
+          compressImageDataUrl(r.result, 880, (compUrl, w, h) => {
             const d = getYB(S.cur);
             d.img = compUrl;
             d.w = w;
             d.h = h;
+            getActiveYBBook().updatedAt = new Date().toISOString().slice(0, 10);
             save();
             render();
           });
         };
         r.readAsDataURL(t.files[0]);
       }
-      if (t.id == 'restore' && t.files[0]) { const r = new FileReader(); r.onload = () => { try { S = Object.assign(def(), JSON.parse(r.result)); save(); render(); } catch (x) { alert('復元に失敗しました'); } }; r.readAsText(t.files[0]); }
+      if (t.id == 'restore' && t.files[0]) {
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const parsed = JSON.parse(r.result);
+            if (parsed && parsed.type === 'single_yardage_book' && parsed.book) {
+              const incoming = parsed.book;
+              incoming.id = 'yb_' + Date.now();
+              S.yb.books.push(incoming);
+              S.yb.activeId = incoming.id;
+              syncYBBookToRoundMeta(incoming);
+              save(); render();
+              alert(`「${incoming.name}」のヤーデージブックを追加しました`);
+            } else {
+              S = Object.assign(def(), parsed);
+              migrateState();
+              save(); render();
+            }
+          } catch (x) {
+            alert('復元に失敗しました');
+          }
+        };
+        r.readAsText(t.files[0]);
+      }
     });
 
     render();
